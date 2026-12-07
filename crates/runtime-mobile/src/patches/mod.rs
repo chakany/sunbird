@@ -471,6 +471,7 @@ struct Patches {
    /// `"Record Voice Message"` -> `"send"` inside the same wrapper) restore
    /// visibility automatically.
    hidden_nodes:   HashSet<i32>,
+
    /// Banners waiting for the root view / cold-start settle delay.
    banner_queue:   BannerQueue,
    /// Tap actions for currently visible in-app notification banners, by id.

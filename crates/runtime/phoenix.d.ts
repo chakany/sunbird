@@ -1710,10 +1710,10 @@ declare namespace Phoenix {
     /// Pushes a full-screen native Phoenix page onto the active navigator with a header,
     /// working Back button/gesture, scrollable syntax-highlighted code sections, and action buttons.
     openPage(options: { title: string; sections: PageSection[] }): PageHandle;
-    /// Hides every Phoenix view matching `accessibilityId` (e.g. `"composer.gift"` or
-    /// `"Record Voice Message"`) by omitting it from its parent's child list. Call the returned
-    /// function to restore it. Desktop only knows `"composer.gift"` and `"dm.call"`,
-    /// which there takes the DM header's video call button with it.
+    /// Hides every Phoenix view with this `accessibilityId` (e.g. `"composer.gift"` or
+    /// `"Record Voice Message"`). Call the returned function to restore it. Desktop knows
+    /// `"composer.gift"`, `"dm.call"` (which takes the DM header's video call button with it),
+    /// and any exact `Div` id like `"shop"`.
     hide(accessibilityId: string): Remover;
     /// Hides the count of pending friend requests (the DM list's Friends row, the inbox's Friends
     /// tab, the Friends page's Pending tab and their share of the Home button's count) or message

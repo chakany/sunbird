@@ -51,6 +51,7 @@ pub enum Hold {
    SoundVolume(u8),
    HiddenGift,
    HiddenCalls,
+   HiddenDiv(u64),
    NoF1,
    Spotify(Tweak),
    WheelLineHeight,
@@ -92,7 +93,7 @@ pub fn take(owner: &str, hold: Hold) -> Option<u64> {
       Hold::FavoriteMedia => false,
       Hold::StreamQuality => stream::ready(),
       Hold::HiddenCalls => call_buttons::ready(),
-      Hold::HiddenCount(_) | Hold::CallIdleOff(_) | Hold::NoF1 => true,
+      Hold::HiddenCount(_) | Hold::CallIdleOff(_) | Hold::NoF1 | Hold::HiddenDiv(_) => true,
    };
    if !taken {
       return None;
@@ -113,6 +114,12 @@ pub fn take(owner: &str, hold: Hold) -> Option<u64> {
    apply(&holds);
    drop(holds);
    Some(id)
+}
+
+/// Hides the div with id `id` until the returned hold is released.
+pub fn take_div(owner: &str, id: &str) -> Option<u64> {
+   let key = composer::hold_div(id)?;
+   take(owner, Hold::HiddenDiv(key))
 }
 
 /// Drops the hold [`take`] returned `id` for.
@@ -146,6 +153,7 @@ fn drop_where(gone: impl Fn(&Held) -> bool) {
          Hold::HiddenGift => {
             composer::hide_gift(false);
          },
+         Hold::HiddenDiv(key) => composer::release_div(key),
          Hold::Spotify(tweak) => spotify::release(tweak),
          Hold::QuickReactions(_) => reactions_gone = true,
          Hold::AvatarViewer

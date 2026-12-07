@@ -1535,7 +1535,12 @@ fn hide<'js>(ctx: &Ctx<'js>, plugin: &str, id: &str) -> rquickjs::Result<Functio
    match id {
       "composer.gift" => hold_handle(ctx, plugin, Hold::HiddenGift),
       "dm.call" => hold_handle(ctx, plugin, Hold::HiddenCalls),
-      _ => noop_handle(ctx),
+      _ => {
+         let Some(held) = holds::take_div(plugin, id) else {
+            return noop_handle(ctx);
+         };
+         Function::new(ctx.clone(), move || holds::release(held))
+      },
    }
 }
 

@@ -3,10 +3,17 @@
 //! the chat bar's own through a detour on the bar's render. The same buttons
 //! go in the account row too, for `phoenix.ui.addAccountButton`.
 
-use std::sync::{
-   Mutex,
-   OnceLock,
-   PoisonError,
+use std::{
+   sync::{
+      Mutex,
+      OnceLock,
+      PoisonError,
+      LazyLock,
+      atomic::{
+         AtomicU64,
+         Ordering,
+      },
+   },
 };
 
 use phoenix_sigs::locate::{
@@ -21,6 +28,13 @@ pub mod input;
 static GIFT: OnceLock<CodePatch> = OnceLock::new();
 /// Plugins holding the gift button hidden.
 static HIDERS: Mutex<usize> = Mutex::new(0);
+
+static HIDDEN_DIVS: Mutex<Vec<(u64, String)>> = Mutex::new(Vec::new());
+static NEXT_DIV: AtomicU64 = AtomicU64::new(1);
+
+static LOG_DIVS: LazyLock<bool> =
+   LazyLock::new(|| std::env::var_os("SUNBIRD_DIV_IDS").is_some());
+static SEEN_DIVS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// Finds the gift button's branch from [`crate::prepare`], while the locator
 /// indexes are built.
@@ -57,6 +71,40 @@ pub fn hide_gift(hide: bool) -> bool {
    }
    *hiders = next;
    true
+}
+
+/// Hides the divs with id `id` until the matching [`release_div`]. False when
+/// this build does not hook `Div::id`.
+pub fn hold_div(id: &str) -> Option<u64> {
+   if !buttons::ids_hooked() {
+      return None;
+   }
+   let key = NEXT_DIV.fetch_add(1, Ordering::Relaxed);
+   HIDDEN_DIVS
+      .lock()
+      .unwrap_or_else(PoisonError::into_inner)
+      .push((key, id.to_owned()));
+   crate::redraw::invalidate_or_fallback(&[]);
+   Some(key)
+}
+
+/// Undoes [`hold_div`] for `key`.
+pub fn release_div(key: u64) {
+   HIDDEN_DIVS
+      .lock()
+      .unwrap_or_else(PoisonError::into_inner)
+      .retain(|(known, _)| *known != key);
+   crate::redraw::invalidate_or_fallback(&[]);
+}
+
+/// Whether a plugin holds the div with id `id` hidden.
+fn div_hidden(id: &[u8]) -> bool {
+   let Ok(id) = std::str::from_utf8(id) else {
+      return false;
+   };
+   HIDDEN_DIVS
+      .lock()
+      .is_ok_and(|ids| ids.iter().any(|(_, known)| known == id))
 }
 
 #[cfg(any(x86_desktop, target_os = "macos"))]
@@ -305,6 +353,29 @@ pub mod buttons {
          .expect("the detour only runs once ORIG_ID is set");
       // SAFETY: forwards `Div::id`'s own arguments.
       let out = unsafe { orig(out, div, id, len) };
+
+        if !out.is_null() && !id.is_null() {
+           // SAFETY: the id, `len` bytes.
+           let bytes = unsafe { std::slice::from_raw_parts(id, len) };
+            if *super::LOG_DIVS
+               && let Ok(id) = std::str::from_utf8(bytes)
+            {
+               let mut seen = super::SEEN_DIVS
+                  .lock()
+                  .unwrap_or_else(PoisonError::into_inner);
+               if !seen.iter().any(|known| known == id) {
+                  log::info!("div id: {id}");
+                  seen.push(id.to_owned());
+               }
+            }
+           if super::div_hidden(bytes) {
+              const DISPLAY_NONE: u8 = 3;
+              // SAFETY: `out` is the div `Div::id` returned.
+              unsafe {
+                 crate::gpui::style_div(&mut *out, |s| s.set(s.at.display, DISPLAY_NONE));
+              }
+           }
+        }
       let in_bar = IN_BAR.get();
       let in_panel = crate::user_panel::inside();
       if (in_bar || in_panel) && !out.is_null() && !id.is_null() {

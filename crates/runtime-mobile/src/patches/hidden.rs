@@ -22,6 +22,7 @@ use crate::patches::{
    },
 };
 
+
 /// Hides every Phoenix node with accessibility id `aid` by setting
 /// `hidden: true` (`View.GONE`) on it (or its unnamed single-child wrapper).
 /// Returns a handle for [`unhide`].
@@ -107,5 +108,58 @@ impl Patches {
       }
       self.hidden_nodes = desired;
       ops
+   }
+}
+
+#[cfg(test)]
+mod tests {
+   use phoenix_ui_mobile::{
+      Prop,
+      ViewKind,
+   };
+
+   use super::*;
+
+   fn node(id: i32, aid: &str) -> Op {
+      Op::Create {
+         id,
+         kind: ViewKind::View,
+         props: vec![(Prop::ACCESSIBILITY_ID, Value::Str(aid.to_owned()))],
+      }
+   }
+
+   fn sets(ops: &[Op], id: i32, on: bool) -> bool {
+      ops.iter().any(|op| {
+         matches!(op, Op::Update { id: node, props }
+            if *node == id
+               && props.iter().any(|(prop, value)| *prop == HIDDEN && *value == Value::Bool(on)))
+      })
+   }
+
+   #[test]
+   fn hides_exact_ids() {
+      let mut patches = Patches::default();
+      patches.hidden.insert("shop.orbs".to_owned(), 1);
+      patches
+         .mirror
+         .apply(&[node(1, "shop.orbs"), node(2, "composer.gift")], true);
+
+      let ops = patches.reconcile_hidden();
+      assert!(sets(&ops, 1, true));
+      assert!(!sets(&ops, 2, true));
+
+      patches.mirror.apply(&[node(3, "shop.orbs")], true);
+      assert!(sets(&patches.reconcile_hidden(), 3, true));
+   }
+
+   #[test]
+   fn restores_when_no_id_remains() {
+      let mut patches = Patches::default();
+      patches.hidden.insert("shop.orbs".to_owned(), 1);
+      patches.mirror.apply(&[node(1, "shop.orbs")], true);
+      let _ = patches.reconcile_hidden();
+
+      patches.hidden.clear();
+      assert!(sets(&patches.reconcile_hidden(), 1, false));
    }
 }

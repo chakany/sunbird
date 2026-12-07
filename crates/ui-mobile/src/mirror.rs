@@ -570,4 +570,27 @@ mod tests {
          Some(21)
       );
    }
+
+   #[test]
+   fn finds_nodes_by_exact_id() {
+      let mut mirror = Mirror::default();
+      mirror.apply(
+         &[
+            Op::Create {
+               id:    2,
+               kind:  ViewKind::View,
+               props: vec![(Prop::ACCESSIBILITY_ID, Value::Str("shop.orbs".to_owned()))],
+            },
+            Op::Create {
+               id:    3,
+               kind:  ViewKind::View,
+               props: vec![(Prop::ACCESSIBILITY_ID, Value::Str("composer.gift".to_owned()))],
+            },
+         ],
+         true,
+      );
+      assert_eq!(mirror.nodes_with_id("shop.orbs"), vec![2]);
+      assert_eq!(mirror.nodes_with_id("composer.gift"), vec![3]);
+      assert!(mirror.nodes_with_id("shop.orbs.extra").is_empty());
+   }
 }
