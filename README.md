@@ -53,7 +53,7 @@ On mobile, remove the Sunbird app as you would any other app.
 
 ## Plugins
 
-Plugins are how Sunbird changes Discord. Each one is a small TypeScript bundle that Sunbird runs in QuickJS with a typed `phoenix` object. A plugin can watch or change events as Discord handles them, add UI inside Discord, keep its own settings and data, and, only with permission, talk to Discord or the web.
+Plugins are how Sunbird changes Discord. Most are small TypeScript bundles that Sunbird runs in QuickJS with a typed `phoenix` object; a few are Rust wasm plugins. A plugin can watch or change events as Discord handles them, add UI inside Discord, keep its own settings and data, and, only with permission, talk to Discord or the web.
 
 Manage plugins in Settings → Sunbird. You can turn a plugin on or off, open its page to change settings and see what it can reach, edit its code, apply updates, or uninstall it. The catalog installs bundled plugins from [assets.sunbird.tools](https://assets.sunbird.tools/). You can also install a plugin from a local `.js` file or an HTTPS link to one, including a GitHub file or a gist. TypeScript sources need to be bundled to JavaScript first.
 
@@ -109,6 +109,7 @@ The bundled plugins live in [`plugins/`](plugins/). CI bundles them with esbuild
 | [`game-activity-toggle`](plugins/game-activity-toggle) | Adds a game activity button next to Mute button (Desktop) |
 | [`hide-composer-buttons`](plugins/hide-composer-buttons) | Hides extra buttons in the message bar (Gift, Voice Message, etc.) |
 | [`no-accidental-calls`](plugins/no-accidental-calls) | Hides the call buttons at the top of a DM, so a stray tap can't ring someone |
+| [`no-ads`](plugins/no-ads) | Hides Nitro upsells, the Shop, Orbs, Quests and similar promotions (Desktop) |
 | [`no-animations`](plugins/no-animations) | Turns off various Discord animations (Desktop) |
 | [`no-blocked-messages`](plugins/no-blocked-messages) | Hides messages from blocked (and optionally ignored) users completely |
 | [`no-f1`](plugins/no-f1) | Stops F1 from opening Discord's help page (Desktop) |
@@ -169,7 +170,7 @@ An optional `platform` limits which clients can enable a plugin. Use `mobile` (A
 
 Both TypeScript manifests and Rust plugin attributes accept a single target (`platform: "mobile"`) or alternatives (`platform: ["android", "linux-x86_64"]`). For a JavaScript bundle, write `// @platform android,linux-x86_64`. Omitting the field keeps the plugin available on every platform. Clients outside the declared targets show **Unsupported**.
 
-Plugins in this repository are written in TypeScript instead:
+Most plugins in this repository are TypeScript:
 
 ```text
 plugins/my-plugin/
@@ -187,6 +188,8 @@ export default {
   permissions: ["gateway"],
 } satisfies Phoenix.Manifest;
 ```
+
+Rust wasm plugins use `plugins/my-plugin/Cargo.toml` and `src/lib.rs` instead. The same bundle script builds them through `plugin-pack`.
 
 Run `node web/tools/bundle-plugins.ts --out <dir> my-plugin` to bundle one plugin for testing. On Windows, with the local debug shell enabled for the target client, `.\scripts\dev.ps1 -HotReload my-plugin` bundles it and reloads it through that shell. Leave that shell off outside development, because it can run code with your Discord session. For ordinary debugging, `phoenix.log` writes to the Console in Sunbird Settings.
 
